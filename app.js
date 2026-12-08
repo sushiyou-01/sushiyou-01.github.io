@@ -28,6 +28,35 @@ const moments = {
   friends: { group: 'groupe', label: en ? 'With friends · boxes for 4' : 'Entre amis · box pour 4' },
 };
 let activeMoment = null;
+
+// Motion: html.anim is set in <head> unless the visitor asked their device to reduce motion.
+const motionOK = document.documentElement.classList.contains('anim');
+const seenProducts = new Set();
+const revealObserver = motionOK && 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+  let i = 0;
+  const show = (el) => {
+    if (!el.classList.contains('rv') || el.classList.contains('is-in')) return;
+    revealObserver.unobserve(el);
+    el.style.setProperty('--rd', `${Math.min(i++, 5) * 90}ms`);
+    el.classList.add('is-in');
+    if (el.dataset.product) seenProducts.add(el.dataset.product);
+    window.setTimeout(() => { el.classList.remove('rv', 'rv-pol', 'is-in'); el.style.removeProperty('--rd'); }, 1800);
+  };
+  entries.forEach((entry) => {
+    if (!entry.isIntersecting) return;
+    // Offer cards sit in a sideways swipe row on phones: reveal the whole row together.
+    if (entry.target.classList.contains('offer-card')) entry.target.parentElement.querySelectorAll('.offer-card.rv').forEach(show);
+    else show(entry.target);
+  });
+}, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' }) : null;
+function observeReveal(root = document) {
+  if (!revealObserver) return;
+  root.querySelectorAll('.rv:not([data-rv-watch])').forEach((el) => { el.dataset.rvWatch = '1'; revealObserver.observe(el); });
+}
+function markReveal(selector, polaroid = false) {
+  if (!revealObserver) return;
+  document.querySelectorAll(selector).forEach((el) => el.classList.add('rv', ...(polaroid ? ['rv-pol'] : [])));
+}
 let searchQuery = '';
 let searchEventTimer;
 let lastFocusedElement = null;
@@ -115,7 +144,7 @@ function momentPill() {
     pill.id = 'moment-filter';
     pill.hidden = true;
     pill.innerHTML = `<span class="moment-filter-label"></span><button type="button">${en ? 'Show all boxes' : 'Voir toutes les box'} <span aria-hidden="true">×</span></button>`;
-    pill.querySelector('button').addEventListener('click', () => { activeMoment = null; renderProducts(); });
+    pill.querySelector('button').addEventListener('click', () => { activeMoment = null; renderProductsSmooth(); });
     document.querySelector('#menu-status').before(pill);
   }
   return pill;
@@ -136,7 +165,7 @@ function renderProducts() {
       product.nameToConfirm ? `<span class="product-badge product-badge-confirm">${text('nameToConfirm', 'Nom à confirmer')}</span>` : '',
     ].join('');
     return `
-      <article class="product-card${product.promo ? ' is-promo' : ''}" id="product-${slug(product.id)}" data-product="${product.id}">
+      <article class="product-card${product.promo ? ' is-promo' : ''}${revealObserver && !seenProducts.has(product.id) ? ' rv rv-pol' : ''}" id="product-${slug(product.id)}" data-product="${product.id}">
         <div class="product-image"><img src="${imagePath(product)}" alt="${altText(product)}" width="900" height="900" loading="${index < 4 ? 'eager' : 'lazy'}" decoding="async" /></div>
         <div class="product-info">
           <div class="product-meta"><span>${product.sourceId}</span><span>${categoryText}</span></div>
@@ -157,7 +186,60 @@ function renderProducts() {
     : text('noResults','Aucune box ne correspond à votre recherche. Essayez un autre nom ou une autre catégorie.');
   status.classList.toggle('menu-status-empty', shown.length === 0);
   document.querySelector('#menu-empty').hidden = shown.length > 0;
+  observeReveal(grid);
 }
+
+// Smooth filtering: cards glide from their old place to the new one (FLIP).
+function renderProductsSmooth() {
+  if (!motionOK || !Element.prototype.animate) { renderProducts(); return; }
+  const grid = document.querySelector('#product-grid');
+  const before = new Map([...grid.children].map((card) => [card.dataset.product, card.getBoundingClientRect()]));
+  renderProducts();
+  [...grid.children].forEach((card) => {
+    const old = before.get(card.dataset.product);
+    if (card.classList.contains('rv')) return;
+    if (!old) { card.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.7,.2,1)' }); return; }
+    const now = card.getBoundingClientRect();
+    const dx = old.left - now.left; const dy = old.top - now.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    if (Math.abs(dy) > window.innerHeight * 1.5) return;
+    card.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  });
+}
+
+// Fly to cart: a copy of the box photo flies to the order counter, then the counter bounces.
+function flyToCart(sourceImg) {
+  if (!motionOK || !sourceImg || !Element.prototype.animate) return;
+  const from = sourceImg.getBoundingClientRect();
+  if (!from.width || from.bottom < 0 || from.top > window.innerHeight) return;
+  const visible = (el) => el && el.getClientRects().length && getComputedStyle(el).display !== 'none' && !el.hidden;
+  const mobileBar = document.querySelector('.mobile-order');
+  const deskBar = document.querySelector('.desktop-order');
+  const target = visible(mobileBar) ? mobileBar.querySelector('.wa-dot') || mobileBar
+    : visible(deskBar) ? deskBar.querySelector('.cart-count')
+    : document.querySelector('.cart-toggle .cart-count');
+  if (!target) return;
+  const to = target.getBoundingClientRect();
+  const ghost = sourceImg.cloneNode();
+  ghost.removeAttribute('loading');
+  ghost.className = 'fly-ghost';
+  Object.assign(ghost.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+  document.body.appendChild(ghost);
+  const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+  const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+  const end = Math.max(0.12, 30 / from.width);
+  ghost.animate([
+    { transform: 'translate(0,0) scale(1)', opacity: 1 },
+    { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 70}px) scale(${(1 + end) / 2})`, opacity: 1, offset: 0.5 },
+    { transform: `translate(${dx}px, ${dy}px) scale(${end})`, opacity: 0.35 },
+  ], { duration: 720, easing: 'cubic-bezier(.45,0,.3,1)' }).onfinish = () => {
+    ghost.remove();
+    document.querySelectorAll('.cart-count, .mobile-order .wa-dot').forEach((el) => {
+      el.classList.remove('count-bump'); void el.offsetWidth; el.classList.add('count-bump');
+    });
+  };
+}
+
 
 function renderCart() {
   const items = document.querySelector('#cart-items');
@@ -197,7 +279,7 @@ function renderCart() {
   renderProducts();
 }
 
-function setCategory(category) {
+function setCategory(category, render = true) {
   activeCategory = category;
   activeMoment = null;
   document.querySelectorAll('.category-chip').forEach((button) => {
@@ -205,7 +287,7 @@ function setCategory(category) {
     button.classList.toggle('is-active', active);
     button.setAttribute('aria-pressed', String(active));
   });
-  renderProducts();
+  if (render) renderProductsSmooth();
 }
 
 function changeQuantity(key, delta) {
@@ -261,7 +343,10 @@ function renderOffers() {
 }
 
 renderOffers();
+markReveal('.category-shortcuts-heading, .offers-heading, .section-heading, .menu-title-row, .steps-intro, .why-copy, .final-content, .visit-copy, .visit-visual, .category-card, .moment-card, .steps-list article');
+markReveal('.offer-card', true);
 renderCart();
+observeReveal();
 
 document.querySelectorAll('[data-moment]').forEach((link) => link.addEventListener('click', (event) => {
   event.preventDefault();
@@ -270,9 +355,9 @@ document.querySelectorAll('[data-moment]').forEach((link) => link.addEventListen
   searchQuery = '';
   document.querySelector('#product-search').value = '';
   setGroup('all');
-  setCategory('all');
+  setCategory('all', false);
   activeMoment = key;
-  renderProducts();
+  renderProductsSmooth();
   trackEvent('moment_select', { moment: key, results_count: visibleProducts().length });
   const pill = momentPill();
   window.scrollTo({ top: pill.getBoundingClientRect().top + window.scrollY - (window.innerWidth <= 650 ? 140 : 110), behavior: 'smooth' });
@@ -304,7 +389,7 @@ document.querySelectorAll('.category-chip').forEach((button) => button.addEventL
 document.querySelectorAll('[data-group]').forEach((button) => button.addEventListener('click', () => {
   setGroup(button.dataset.group);
   activeMoment = null;
-  renderProducts();
+  renderProductsSmooth();
   trackEvent('group_select', { group: activeGroup });
 }));
 
@@ -317,7 +402,7 @@ document.querySelectorAll('[data-category-shortcut]').forEach((link) => link.add
 document.querySelector('#product-search').addEventListener('input', (event) => {
   searchQuery = event.currentTarget.value;
   activeMoment = null;
-  renderProducts();
+  renderProductsSmooth();
   window.clearTimeout(searchEventTimer);
   searchEventTimer = window.setTimeout(() => trackEvent('product_search', { results_count: visibleProducts().length }), 250);
 });
@@ -326,7 +411,7 @@ document.querySelector('#clear-search').addEventListener('click', () => {
   const input = document.querySelector('#product-search');
   input.value = '';
   searchQuery = '';
-  renderProducts();
+  renderProductsSmooth();
   input.focus();
 });
 
@@ -335,10 +420,10 @@ document.querySelectorAll('[data-recommend]').forEach((link) => link.addEventLis
   const product = productByName(link.dataset.recommend);
   if (!product) return;
   activeMoment = null;
-  setCategory(product.categories[0] || 'all');
+  setCategory(product.categories[0] || 'all', false);
   document.querySelector('#product-search').value = displayName(product);
   searchQuery = displayName(product);
-  renderProducts();
+  renderProductsSmooth();
   trackEvent('product_recommendation_select', { product: product.name });
   document.querySelector('#menu').scrollIntoView({ behavior: 'smooth', block: 'start' });
   window.setTimeout(() => {
@@ -353,6 +438,7 @@ document.addEventListener('click', (event) => {
   const addButton = event.target.closest('[data-add-to-cart]');
   if (addButton) {
     const name = addButton.dataset.addToCart;
+    flyToCart(addButton.closest('.product-card, .offer-card')?.querySelector('img'));
     changeQuantity(name, 1);
     const added = productByName(name);
     trackEvent('product_add', { product: added?.name || name, source_id: added?.sourceId, price: added?.price, quantity: cart.get(name) });
@@ -362,6 +448,7 @@ document.addEventListener('click', (event) => {
   const productQuantity = event.target.closest('[data-product-quantity]');
   if (productQuantity) {
     const delta = productQuantity.dataset.productQuantity === 'increase' ? 1 : -1;
+    if (delta > 0) flyToCart(productQuantity.closest('.product-card')?.querySelector('img'));
     changeQuantity(productQuantity.dataset.product, delta);
     return;
   }

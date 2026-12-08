@@ -29,7 +29,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/styles.css" />
+    <script>if(!window.matchMedia||!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("anim")</script>
+    <link rel="stylesheet" href="/styles.css?v=9" />
   </head>
   <body>
     <header class="site-header">
@@ -61,11 +62,12 @@
         </div>
         <div class="hero-visual">
           <div class="hero-photo"><img src="/assets/product-mixed.webp" alt="Assortiment de sushi — visuel illustratif" width="720" height="540" fetchpriority="high" decoding="async" /></div>
-          <div class="hero-stamp"><span>À partager</span><b>♡</b><span>avec amour</span></div>
+          <div class="hero-stamp" role="img" aria-label="À partager avec amour"><svg class="stamp-ring" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><defs><path id="stamp-circle" d="M100,100 m-70,0 a70,70 0 1,1 140,0 a70,70 0 1,1 -140,0"/></defs><text><textPath href="#stamp-circle" textLength="432" lengthAdjust="spacing">À PARTAGER ✳︎ AVEC AMOUR ✳︎</textPath></text></svg><b aria-hidden="true">♡</b></div>
           <div class="photo-caption"><span class="caption-line"></span> UN MOMENT SUSHIYOU</div>
         </div>
         <div class="hero-bottom"><span>TANGER · MAROC</span><span>FAIT POUR ÊTRE PARTAGÉ <span class="red">✳︎</span></span><a href="#moments" aria-label="Défiler vers la suite">↓</a></div>
       </section>
+      <div class="ticker" aria-hidden="true"><div class="ticker-band"><div class="ticker-track"><span>Mojito offert ✳︎</span><span>Livraison gratuite à Tanger ✳︎</span><span>25 box à partager ✳︎</span><span>Commande sur WhatsApp ✳︎</span><span>Mojito offert ✳︎</span><span>Livraison gratuite à Tanger ✳︎</span><span>25 box à partager ✳︎</span><span>Commande sur WhatsApp ✳︎</span><span>Mojito offert ✳︎</span><span>Livraison gratuite à Tanger ✳︎</span><span>25 box à partager ✳︎</span><span>Commande sur WhatsApp ✳︎</span><span>Mojito offert ✳︎</span><span>Livraison gratuite à Tanger ✳︎</span><span>25 box à partager ✳︎</span><span>Commande sur WhatsApp ✳︎</span></div></div><div class="ticker-band ticker-band-light"><div class="ticker-track"><span>It's all about love ♡</span><span>En famille ✳︎</span><span>À deux ✳︎</span><span>Entre amis ✳︎</span><span>Pour soi ✳︎</span><span>It's all about love ♡</span><span>En famille ✳︎</span><span>À deux ✳︎</span><span>Entre amis ✳︎</span><span>Pour soi ✳︎</span><span>It's all about love ♡</span><span>En famille ✳︎</span><span>À deux ✳︎</span><span>Entre amis ✳︎</span><span>Pour soi ✳︎</span><span>It's all about love ♡</span><span>En famille ✳︎</span><span>À deux ✳︎</span><span>Entre amis ✳︎</span><span>Pour soi ✳︎</span></div></div></div>
       <section class="category-shortcuts section-light" id="categories">
         <div class="category-shortcuts-heading"><div><p class="eyebrow eyebrow-dark">QU'EST-CE QUI VOUS FAIT ENVIE ?</p><h2>Une envie,<br /><em>une famille.</em></h2></div><p>Choisissez une catégorie pour retrouver directement les offres qui vous tentent.</p></div>
         <div class="category-card-grid">
@@ -149,8 +151,9 @@
         <a class="button button-red cart-checkout" id="cart-checkout" href="#" aria-disabled="true" tabindex="-1">Continuer sur WhatsApp <span aria-hidden="true"><svg class="i-ne" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6"/></svg></span></a>
       </aside>
     </div>
-    <script src="/config.js"></script>
-    <script src="/products.js"></script>
-    <script src="/app.js"></script>
+    <script src="/config.js?v=9"></script>
+    <script src="/products.js?v=9"></script>
+    <script src="/app.js?v=9"></script>
+    <script src="/motion.js?v=9"></script>
   </body>
 </html>
