@@ -43,7 +43,7 @@ window.SUSHIYOU_CONFIG = {
         fbq('track', 'Contact', { content_name: 'WhatsApp order', order_ref: detail.order_ref });
         break;
       case 'whatsapp_click':
-        if (detail.source === 'page_cta') fbq('track', 'Contact', { content_name: 'WhatsApp button' });
+        if (detail.source === 'page_cta' || detail.source === 'floating_button') fbq('track', 'Contact', { content_name: detail.source === 'floating_button' ? 'WhatsApp floating button' : 'WhatsApp button' });
         break;
       case 'product_search':
         fbq('track', 'Search', { search_string: '' });

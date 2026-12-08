@@ -20,6 +20,14 @@ const productByName = (key) => products.find((product) => product.id === key || 
 const cart = new Map();
 let activeCategory = 'all';
 let activeGroup = 'all';
+// Moment cards ("Pour soi", "À deux", "En famille", "Entre amis") open the menu filtered by budget or size.
+const moments = {
+  self: { max: 149, label: en ? 'Just for you · under 150 DH' : 'Pour soi · moins de 150 DH' },
+  couple: { min: 150, max: 200, label: en ? 'For two · 150 to 200 DH' : 'À deux · de 150 à 200 DH' },
+  family: { min: 160, label: en ? 'Family · 160 DH and up' : 'En famille · à partir de 160 DH' },
+  friends: { group: 'groupe', label: en ? 'With friends · boxes for 4' : 'Entre amis · box pour 4' },
+};
+let activeMoment = null;
 let searchQuery = '';
 let searchEventTimer;
 let lastFocusedElement = null;
@@ -81,12 +89,36 @@ function slug(value) {
 
 function visibleProducts() {
   const query = searchQuery.trim().toLocaleLowerCase(en ? 'en' : 'fr');
-  return products.filter((product) => {
+  const list = products.filter((product) => {
     const categoryMatches = (activeCategory === 'all' || product.categories.includes(activeCategory)) && (activeGroup === 'all' || product.group === activeGroup);
     const categoryLabels = product.categories.map((category) => i18n.categories?.[category] || ({ mix: 'mix assortiments box', crunchy: 'crunchy frit', fry: 'friture sushi', special: 'offres spéciales' })[category] || category);
     const searchable = [product.name, displayName(product), product.detail, productDetail(product), product.sourceId, product.tag, productTag(product), ...product.categories, ...categoryLabels, ...product.keywords].join(' ').toLocaleLowerCase(en ? 'en' : 'fr');
-    return categoryMatches && (!query || searchable.includes(query));
+    return categoryMatches && momentMatches(product) && (!query || searchable.includes(query));
   });
+  const moment = moments[activeMoment];
+  return moment && !moment.group ? [...list].sort((a, b) => a.price - b.price) : list;
+}
+
+function momentMatches(product) {
+  const moment = moments[activeMoment];
+  if (!moment) return true;
+  return (moment.min == null || product.price >= moment.min)
+    && (moment.max == null || product.price <= moment.max)
+    && (!moment.group || product.group === moment.group);
+}
+
+function momentPill() {
+  let pill = document.querySelector('#moment-filter');
+  if (!pill) {
+    pill = document.createElement('div');
+    pill.className = 'moment-filter';
+    pill.id = 'moment-filter';
+    pill.hidden = true;
+    pill.innerHTML = `<span class="moment-filter-label"></span><button type="button">${en ? 'Show all boxes' : 'Voir toutes les box'} <span aria-hidden="true">×</span></button>`;
+    pill.querySelector('button').addEventListener('click', () => { activeMoment = null; renderProducts(); });
+    document.querySelector('#menu-status').before(pill);
+  }
+  return pill;
 }
 
 function renderProducts() {
@@ -111,11 +143,14 @@ function renderProducts() {
           ${badges ? `<div class="product-badges">${badges}</div>` : ''}
           <h3>${name}</h3>
           <p class="product-detail">${productDetail(product)}</p>
-          <p class="product-mojito"><span aria-hidden="true">✳</span> ${mojitoText(product)}</p>
+          <p class="product-mojito"><span aria-hidden="true">✳︎</span> ${mojitoText(product)}</p>
           <div class="product-actions"><div class="product-price-wrap"><strong class="product-price">${product.price} <small>DH</small></strong></div>${quantityControl}</div>
         </div>
       </article>`;
   }).join('');
+  const pill = momentPill();
+  pill.hidden = !moments[activeMoment];
+  pill.querySelector('.moment-filter-label').textContent = moments[activeMoment]?.label || '';
   const status = document.querySelector('#menu-status');
   status.textContent = shown.length
     ? (en ? `${shown.length} box${shown.length === 1 ? '' : 'es'} shown · free mojito with every box.` : `${shown.length} box affichée${shown.length > 1 ? 's' : ''} · mojito offert avec chaque box.`)
@@ -164,6 +199,7 @@ function renderCart() {
 
 function setCategory(category) {
   activeCategory = category;
+  activeMoment = null;
   document.querySelectorAll('.category-chip').forEach((button) => {
     const active = button.dataset.category === category;
     button.classList.toggle('is-active', active);
@@ -202,7 +238,57 @@ document.querySelectorAll('[data-category-shortcut]').forEach((link) => {
   if (node) node.textContent = en ? `${count} offer${count === 1 ? '' : 's'}` : `${count} offre${count > 1 ? 's' : ''}`;
 });
 
+function setGroup(group) {
+  activeGroup = group;
+  document.querySelectorAll('[data-group]').forEach((chip) => {
+    const active = chip.dataset.group === group;
+    chip.classList.toggle('is-active', active);
+    chip.setAttribute('aria-pressed', String(active));
+  });
+}
+
+function categoryName(product) {
+  const key = product.categories[0];
+  return i18n.categories?.[key] || ({ mix: 'Mix', crunchy: 'Crunchy', fry: 'Sushi Fry', special: 'Offres spéciales' })[key] || key;
+}
+
+function renderOffers() {
+  const grid = document.querySelector('.offer-grid[data-featured]');
+  if (!grid) return;
+  const featured = grid.dataset.featured.split(',').map(productByName).filter(Boolean);
+  grid.innerHTML = featured.map((product) => `
+    <article class="offer-card${product.promo ? ' is-promo' : ''}"><div class="offer-image"><img src="${imagePath(product)}" alt="${altText(product)}" width="900" height="900" loading="lazy" decoding="async" /></div><div class="offer-content"><div class="offer-label"><span>${product.sourceId} · ${categoryName(product).toUpperCase()}</span>${product.promo ? `<span class="offer-badge">${product.promo}</span>` : '<span class="offer-spark" aria-hidden="true">✳︎</span>'}</div><h3>${displayName(product)}</h3><p>${productDetail(product)}</p><p class="offer-mojito"><span aria-hidden="true">✳︎</span> ${mojitoText(product)}</p><div class="offer-bottom"><strong>${product.price} <small>DH</small></strong><button type="button" data-add-to-cart="${product.id}" aria-label="${text('addProduct', 'Ajouter')} ${displayName(product)} ${text('toOrder', 'à ma commande')}">${text('add', 'Ajouter')}</button></div></div></article>`).join('');
+}
+
+renderOffers();
 renderCart();
+
+document.querySelectorAll('[data-moment]').forEach((link) => link.addEventListener('click', (event) => {
+  event.preventDefault();
+  const key = link.dataset.moment;
+  if (!moments[key]) return;
+  searchQuery = '';
+  document.querySelector('#product-search').value = '';
+  setGroup('all');
+  setCategory('all');
+  activeMoment = key;
+  renderProducts();
+  trackEvent('moment_select', { moment: key, results_count: visibleProducts().length });
+  const pill = momentPill();
+  window.scrollTo({ top: pill.getBoundingClientRect().top + window.scrollY - (window.innerWidth <= 650 ? 140 : 110), behavior: 'smooth' });
+}));
+
+// Floating WhatsApp button follows the visitor; the back-to-top button appears after the first screen.
+const toTop = document.querySelector('.to-top');
+if (toTop) {
+  const updateToTop = () => toTop.classList.toggle('is-visible', window.scrollY > window.innerHeight * 0.9);
+  window.addEventListener('scroll', updateToTop, { passive: true });
+  updateToTop();
+  toTop.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    trackEvent('back_to_top');
+  });
+}
 
 document.querySelectorAll('[data-whatsapp]').forEach((link) => {
   link.href = whatsappUrl(link.dataset.whatsapp);
@@ -216,12 +302,8 @@ document.querySelectorAll('.category-chip').forEach((button) => button.addEventL
 }));
 
 document.querySelectorAll('[data-group]').forEach((button) => button.addEventListener('click', () => {
-  activeGroup = button.dataset.group;
-  document.querySelectorAll('[data-group]').forEach((chip) => {
-    const active = chip === button;
-    chip.classList.toggle('is-active', active);
-    chip.setAttribute('aria-pressed', String(active));
-  });
+  setGroup(button.dataset.group);
+  activeMoment = null;
   renderProducts();
   trackEvent('group_select', { group: activeGroup });
 }));
@@ -234,6 +316,7 @@ document.querySelectorAll('[data-category-shortcut]').forEach((link) => link.add
 
 document.querySelector('#product-search').addEventListener('input', (event) => {
   searchQuery = event.currentTarget.value;
+  activeMoment = null;
   renderProducts();
   window.clearTimeout(searchEventTimer);
   searchEventTimer = window.setTimeout(() => trackEvent('product_search', { results_count: visibleProducts().length }), 250);
@@ -251,6 +334,7 @@ document.querySelectorAll('[data-recommend]').forEach((link) => link.addEventLis
   event.preventDefault();
   const product = productByName(link.dataset.recommend);
   if (!product) return;
+  activeMoment = null;
   setCategory(product.categories[0] || 'all');
   document.querySelector('#product-search').value = displayName(product);
   searchQuery = displayName(product);
@@ -306,7 +390,8 @@ document.addEventListener('click', (event) => {
     window.setTimeout(() => { resetOrderRef(); renderCart(); }, 0);
     trackEvent('whatsapp_click', { source: 'order_summary' });
   }
-  if (event.target.closest('[data-whatsapp]')) trackEvent('whatsapp_click', { source: 'page_cta' });
+  const waLink = event.target.closest('[data-whatsapp]');
+  if (waLink) trackEvent('whatsapp_click', { source: waLink.classList.contains('float-whatsapp') ? 'floating_button' : 'page_cta' });
 });
 
 document.addEventListener('keydown', (event) => {

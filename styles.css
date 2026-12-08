@@ -302,3 +302,53 @@
   .cart-line-thumb{width:56px;height:56px}
   .cart-line .cart-controls{grid-column:2}
 }
+
+/* v8: inline arrow icon (no emoji on phones), floating WhatsApp + back-to-top, featured boxes grid, moment filter, bigger FR | EN */
+.i-ne{display:inline-block;width:.95em;height:.95em;vertical-align:-.1em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.category-card-top b .i-ne,.moment-link b .i-ne{width:1em;height:1em}
+
+.language-switch{font-size:13px;gap:9px;letter-spacing:.06em;color:rgba(247,245,242,.6)}
+.language-switch a{padding:6px 2px}
+@media(max-width:650px){.language-switch{font-size:12px;gap:5px;margin:0 4px}.language-switch a{padding:6px 1px}}
+@media(max-width:360px){.language-switch{font-size:11px;gap:3px}}
+
+.float-actions{position:fixed;right:22px;bottom:22px;z-index:24;display:flex;flex-direction:column;align-items:center;gap:12px;transition:bottom .25s ease}
+.float-whatsapp{width:58px;height:58px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 10px 28px rgba(0,0,0,.28);transition:transform .2s ease,box-shadow .2s ease}
+.float-whatsapp:hover{transform:translateY(-2px);box-shadow:0 14px 32px rgba(0,0,0,.32)}
+.float-whatsapp svg{width:32px;height:32px}
+.float-whatsapp .wa-bubble{fill:none;stroke:#fff;stroke-width:2.2;stroke-linejoin:round}
+.float-whatsapp .wa-phone{fill:#fff}
+.to-top{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:var(--ink);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.25);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .2s ease,transform .2s ease,background .2s ease}
+.to-top.is-visible{opacity:1;transform:none;pointer-events:auto}
+.to-top:hover{background:var(--red)}
+.to-top svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+body.cart-open .float-actions{display:none}
+@media(min-width:651px){.desktop-order:not([hidden])~.float-actions{bottom:96px}}
+@media(max-width:650px){
+  .float-actions{right:14px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 62px);gap:10px}
+  .float-whatsapp{width:52px;height:52px}
+  .float-whatsapp svg{width:29px;height:29px}
+  .to-top{width:40px;height:40px}
+}
+@media(prefers-reduced-motion:reduce){.float-actions,.to-top,.float-whatsapp{transition:none}}
+
+/* Featured boxes: 3 per row on desktop, 2 on tablet, swipe row on phones */
+@media(min-width:1025px){
+  .offer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .offer-card{grid-template-columns:minmax(0,1fr);min-height:0}
+  .offer-image{aspect-ratio:1/1}
+  .offer-content{padding:18px 20px 20px}
+  .offer-content h3{font-size:27px;margin:14px 0 6px}
+}
+@media(min-width:651px) and (max-width:1024px){
+  .offer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .offer-card{grid-template-columns:minmax(0,1fr)}
+  .offer-content{padding:18px 18px 20px}
+  .offer-content h3{font-size:26px;margin:12px 0 6px}
+}
+
+.moment-filter{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 4px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--red);background:#fff}
+.moment-filter[hidden]{display:none}
+.moment-filter-label{font:600 16px var(--display);color:var(--ink)}
+.moment-filter button{border:0;background:var(--ink);color:#fff;min-height:38px;padding:0 14px;font:700 11px var(--font);cursor:pointer}
+.moment-filter button:hover{background:var(--red)}
