@@ -1,4 +1,5 @@
-const products = window.SUSHIYOU_MENU.products;
+// All customer-facing paths use the same reversible editorial selection.
+const products = window.SUSHIYOU_MENU.products.filter((product) => product.visible !== false);
 const i18n = window.SUSHIYOU_I18N || {};
 const en = document.documentElement.lang === 'en';
 const text = (key, fallback) => i18n[key] || fallback;
@@ -61,10 +62,13 @@ let searchQuery = '';
 let searchEventTimer;
 let lastFocusedElement = null;
 
+let cartUpdated = false;
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
   saved.forEach(([name, quantity]) => {
-    const product = productByName(name); if (product && Number.isInteger(quantity) && quantity > 0) cart.set(product.id, quantity);
+    const product = productByName(name);
+    if (product && Number.isInteger(quantity) && quantity > 0) cart.set(product.id, quantity);
+    else cartUpdated = true;
   });
 } catch { /* A blocked or malformed local cart should not prevent ordering. */ }
 
@@ -315,8 +319,16 @@ function closeCart() {
   if (lastFocusedElement instanceof HTMLElement) lastFocusedElement.focus();
 }
 
+document.querySelectorAll('.category-chip,[data-group]').forEach((button) => {
+  const category = button.dataset.category;
+  const group = button.dataset.group;
+  button.hidden = category ? category !== 'all' && !products.some((p) => p.categories.includes(category))
+    : group !== 'all' && !products.some((p) => p.group === group);
+});
+
 document.querySelectorAll('[data-category-shortcut]').forEach((link) => {
   const count = products.filter((product) => product.categories.includes(link.dataset.categoryShortcut)).length;
+  link.hidden = count === 0;
   const node = link.querySelector('.category-card-count');
   if (node) node.textContent = en ? `${count} offer${count === 1 ? '' : 's'}` : `${count} offre${count > 1 ? 's' : ''}`;
 });
@@ -347,6 +359,7 @@ renderOffers();
 markReveal('.category-shortcuts-heading, .offers-heading, .section-heading, .menu-title-row, .steps-intro, .why-copy, .final-content, .visit-copy, .visit-visual, .category-card, .moment-card, .steps-list article');
 markReveal('.offer-card', true);
 renderCart();
+if (cartUpdated) document.querySelector('#cart-update-status').textContent = en ? 'Your cart has been updated.' : 'Votre panier a été mis à jour.';
 observeReveal();
 
 document.querySelectorAll('[data-moment]').forEach((link) => link.addEventListener('click', (event) => {
@@ -439,6 +452,7 @@ document.addEventListener('click', (event) => {
   const addButton = event.target.closest('[data-add-to-cart]');
   if (addButton) {
     const name = addButton.dataset.addToCart;
+    if (!productByName(name)) return; // Ignore stale buttons for hidden boxes.
     flyToCart(addButton.closest('.product-card, .offer-card')?.querySelector('img'));
     changeQuantity(name, 1);
     return;
