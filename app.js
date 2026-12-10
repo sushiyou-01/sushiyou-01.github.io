@@ -296,6 +296,7 @@ function changeQuantity(key, delta) {
   if (quantity) cart.set(product.id, quantity); else cart.delete(product.id);
   renderCart();
   trackEvent('product_quantity_change', { product: product.name, source_id: product.sourceId, quantity });
+  if (delta > 0) trackEvent('product_add', { product: product.name, source_id: product.sourceId, price: product.price, quantity: delta });
 }
 
 function openCart() {
@@ -440,8 +441,6 @@ document.addEventListener('click', (event) => {
     const name = addButton.dataset.addToCart;
     flyToCart(addButton.closest('.product-card, .offer-card')?.querySelector('img'));
     changeQuantity(name, 1);
-    const added = productByName(name);
-    trackEvent('product_add', { product: added?.name || name, source_id: added?.sourceId, price: added?.price, quantity: cart.get(name) });
     return;
   }
 
@@ -471,11 +470,14 @@ document.addEventListener('click', (event) => {
   }
   if (event.target.closest('.cart-toggle,.mobile-order,.desktop-order')) { openCart(); return; }
   if (event.target.closest('.cart-close,.cart-backdrop,[data-close-cart]')) { closeCart(); return; }
-  if (event.target.closest('#cart-checkout') && cart.size) {
-    trackEvent('whatsapp_checkout_click', { item_count: [...cart.values()].reduce((sum, quantity) => sum + quantity, 0), value: subtotal(), currency: 'MAD', source_ids: [...cart.keys()], order_ref: orderRef() });
+  if (event.target.closest('#cart-checkout')) {
+    if (!cart.size) { event.preventDefault(); return; }
+    const contents = [...cart.entries()].map(([id, quantity]) => ({ id, quantity, item_price: productByName(id).price }));
+    trackEvent('whatsapp_checkout_click', { item_count: [...cart.values()].reduce((sum, quantity) => sum + quantity, 0), value: subtotal(), currency: 'MAD', source_ids: [...cart.keys()], contents, order_ref: orderRef() });
     // The WhatsApp link already carries this reference; the next order gets a new one.
     window.setTimeout(() => { resetOrderRef(); renderCart(); }, 0);
     trackEvent('whatsapp_click', { source: 'order_summary' });
+    return;
   }
   const waLink = event.target.closest('[data-whatsapp]');
   if (waLink) trackEvent('whatsapp_click', { source: waLink.classList.contains('float-whatsapp') ? 'floating_button' : 'page_cta' });
@@ -498,7 +500,7 @@ const menuSection = document.querySelector('#menu');
 if ('IntersectionObserver' in window) {
   const observer = new IntersectionObserver((entries) => {
     if (entries.some((entry) => entry.isIntersecting)) { trackEvent('menu_view'); observer.disconnect(); }
-  }, { threshold: 0.15 });
+  }, { threshold: 0 });
   observer.observe(menuSection);
 }
 trackEvent('page_view', { page: 'sushiyou_landing_page' });

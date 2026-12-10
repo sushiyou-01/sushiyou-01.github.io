@@ -1,7 +1,7 @@
 // SushiYou site settings. Edit this file only; no other code needs to change.
 window.SUSHIYOU_CONFIG = {
   // Meta Pixel ID from Events Manager (digits only), e.g. '123456789012345'. Leave empty to load no pixel.
-  metaPixelId: '',
+  metaPixelId: '29378453461813170',
   // true = print every tracked event in the browser console (for testing).
   debug: false,
 };
@@ -36,11 +36,12 @@ window.SUSHIYOU_CONFIG = {
         if (!menuViewed) { menuViewed = true; fbq('track', 'ViewContent', { content_name: 'Menu', content_category: 'Sushi boxes' }); }
         break;
       case 'product_add':
-        fbq('track', 'AddToCart', { content_ids: [detail.source_id], content_name: detail.product, content_type: 'product', value: detail.price, currency: 'MAD' });
+        fbq('track', 'AddToCart', { content_ids: [detail.source_id], contents: [{ id: detail.source_id, quantity: detail.quantity, item_price: detail.price }], content_name: detail.product, content_type: 'product', num_items: detail.quantity, value: detail.price * detail.quantity, currency: 'MAD' });
         break;
       case 'whatsapp_checkout_click':
-        fbq('track', 'InitiateCheckout', { content_ids: detail.source_ids, num_items: detail.item_count, value: detail.value, currency: 'MAD' });
-        fbq('track', 'Contact', { content_name: 'WhatsApp order', order_ref: detail.order_ref });
+        if (detail.item_count > 0 && detail.contents?.length) {
+          fbq('track', 'InitiateCheckout', { content_ids: detail.source_ids, contents: detail.contents, content_type: 'product', num_items: detail.item_count, value: detail.value, currency: 'MAD' });
+        }
         break;
       case 'whatsapp_click':
         if (detail.source === 'page_cta' || detail.source === 'floating_button') fbq('track', 'Contact', { content_name: detail.source === 'floating_button' ? 'WhatsApp floating button' : 'WhatsApp button' });
