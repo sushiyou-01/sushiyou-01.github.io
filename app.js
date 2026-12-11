@@ -1,5 +1,7 @@
 // All customer-facing paths use the same reversible editorial selection.
 const products = window.SUSHIYOU_MENU.products.filter((product) => product.visible !== false);
+const regularProducts = products.filter((product) => product.collection !== 'special');
+const specialProducts = products.filter((product) => product.collection === 'special');
 const i18n = window.SUSHIYOU_I18N || {};
 const en = document.documentElement.lang === 'en';
 const text = (key, fallback) => i18n[key] || fallback;
@@ -8,9 +10,12 @@ const displayName = (product) => (en ? product.nameEn : product.nameFr) || produ
 const orderLabel = (product) => displayName(product).includes(product.sourceId) ? displayName(product) : `${displayName(product)} (${product.sourceId})`;
 const imagePath = (product) => `/assets/menu/${product.image}`;
 const mojitoText = (product) => {
-  const n = product.mojitos || 1;
+  const n = product.mojitos;
+  if (!Number.isInteger(n) || n < 0) return ''; // Unknown inclusions stay unclaimed.
+  if (n === 0) return en ? 'No mojito included' : 'Sans mojito inclus';
   return en ? (n > 1 ? `${n} free mojitos` : 'Free mojito') : (n > 1 ? `${n} mojitos offerts` : 'Mojito offert');
 };
+const orderDetail = (product) => [productDetail(product), mojitoText(product)].filter(Boolean).join(' · ');
 const altText = (product) => product.count
   ? `${displayName(product)}, ${product.count} ${en ? 'pieces' : 'pièces'}, Sushi You Tanger`
   : `${displayName(product)} ${en ? 'with soup' : 'avec soupe'}, Sushi You Tanger`;
@@ -101,7 +106,7 @@ function trackEvent(event, details = {}) {
 }
 
 function productMessage(product, quantity = 1) {
-  return en ? `Hello SushiYou 👋\n\nI'd like to place an order:\nBox: ${orderLabel(product)}\nUnit price: ${money(product.price)}\nQuantity: ${quantity}\nWhat's included: ${productDetail(product)} + ${mojitoText(product)}\n\nSource: SushiYou website\nPlease confirm availability.\n\nThank you!` : `Bonjour SushiYou 👋\n\nJe souhaite commander :\nBox : ${orderLabel(product)}\nPrix unitaire : ${money(product.price)}\nQuantité : ${quantity}\nComposition : ${product.detail} + ${mojitoText(product)}\n\nSource : site SushiYou\nMerci de me confirmer la disponibilité.`;
+  return en ? `Hello SushiYou 👋\n\nI'd like to place an order:\nBox: ${orderLabel(product)}\nUnit price: ${money(product.price)}\nQuantity: ${quantity}\nWhat's included: ${orderDetail(product)}\n\nSource: SushiYou website\nPlease confirm availability.\n\nThank you!` : `Bonjour SushiYou 👋\n\nJe souhaite commander :\nBox : ${orderLabel(product)}\nPrix unitaire : ${money(product.price)}\nQuantité : ${quantity}\nComposition : ${orderDetail(product)}\n\nSource : site SushiYou\nMerci de me confirmer la disponibilité.`;
 }
 
 function subtotal() {
@@ -111,7 +116,7 @@ function subtotal() {
 function orderSummaryMessage() {
   const lines = [...cart.entries()].map(([name, quantity]) => {
     const product = productByName(name);
-    return en ? `- ${orderLabel(product)} × ${quantity} — ${money(product.price)} each — ${money(product.price * quantity)} (${mojitoText(product)})` : `- ${orderLabel(product)} × ${quantity} — ${money(product.price)} / unité — ${money(product.price * quantity)} (${mojitoText(product)})`;
+    return en ? `- ${orderLabel(product)} × ${quantity} — ${money(product.price)} each — ${money(product.price * quantity)} (${orderDetail(product)})` : `- ${orderLabel(product)} × ${quantity} — ${money(product.price)} / unité — ${money(product.price * quantity)} (${orderDetail(product)})`;
   });
   return en ? `Hello SushiYou 👋\n\nI'd like to place an order (Ref: ${orderRef()}):\n\n${lines.join('\n')}\n\nTotal: ${money(subtotal())}\nFree delivery in Tangier\nSource: SushiYou website\n\nPlease confirm availability.\n\nThank you!` : `Bonjour SushiYou 👋\n\nJe souhaite passer cette commande (Réf : ${orderRef()}) :\n\n${lines.join('\n')}\n\nTotal : ${money(subtotal())}\nLivraison gratuite à Tanger\nSource : site SushiYou\n\nMerci de me confirmer la disponibilité.`;
 }
@@ -122,7 +127,7 @@ function slug(value) {
 
 function visibleProducts() {
   const query = searchQuery.trim().toLocaleLowerCase(en ? 'en' : 'fr');
-  const list = products.filter((product) => {
+  const list = (query ? products : regularProducts).filter((product) => {
     const categoryMatches = (activeCategory === 'all' || product.categories.includes(activeCategory)) && (activeGroup === 'all' || product.group === activeGroup);
     const categoryLabels = product.categories.map((category) => i18n.categories?.[category] || ({ mix: 'mix assortiments box', crunchy: 'crunchy frit', fry: 'friture sushi', special: 'offres spéciales' })[category] || category);
     const searchable = [product.name, displayName(product), product.detail, productDetail(product), product.sourceId, product.tag, productTag(product), ...product.categories, ...categoryLabels, ...product.keywords].join(' ').toLocaleLowerCase(en ? 'en' : 'fr');
@@ -154,14 +159,46 @@ function momentPill() {
   return pill;
 }
 
+function quantityControls(product) {
+    const qty = cart.get(product.id) || 0;
+    return qty
+      ? `<div class="product-quantity-control" aria-label="${text('quantityOf','Quantité de')} ${displayName(product)}"><button type="button" data-product-quantity="decrease" data-product="${product.id}" aria-label="${text('removeOne','Retirer une unité de')} ${displayName(product)}">−</button><span aria-live="polite">${qty}</span><button type="button" data-product-quantity="increase" data-product="${product.id}" aria-label="${text('addOne','Ajouter une unité de')} ${displayName(product)}">+</button></div>`
+      : `<button class="product-add" type="button" data-add-to-cart="${product.id}" aria-label="${text('addProduct','Ajouter')} ${displayName(product)} ${text('toOrder','à ma commande')}">${text('add','Ajouter')}</button>`;
+}
+
+function specialCard(product) {
+  return `<article class="special-card" id="product-${slug(product.id)}" data-product="${product.id}">
+    <div class="special-photo"><img src="${imagePath(product)}" alt="${altText(product)}" width="${product.imageWidth}" height="${product.imageHeight}" loading="lazy" decoding="async" /></div>
+    <div class="special-info"><h3>${displayName(product)}</h3><p>${productDetail(product)}</p>
+    <div class="special-actions"><strong>${product.price} <small>DH</small></strong>${quantityControls(product)}</div></div>
+  </article>`;
+}
+
+function renderSpecials() {
+  const section = document.querySelector('#special-boxes');
+  const searching = Boolean(searchQuery.trim());
+  section.hidden = searching;
+  // Only one instance of each product exists, including during shared search.
+  const grid = document.querySelector('#special-grid');
+  if (searching) { grid.innerHTML = ''; return; }
+  if (grid.children.length !== specialProducts.length) {
+    grid.innerHTML = specialProducts.map(specialCard).join('');
+  } else {
+    // Keep photos mounted while quantities change so lazy images do not flash.
+    specialProducts.forEach((product) => {
+      const controls = grid.querySelector(`[data-product="${product.id}"] .special-actions`);
+      controls.innerHTML = `<strong>${product.price} <small>DH</small></strong>${quantityControls(product)}`;
+    });
+  }
+}
+
 function renderProducts() {
+  renderSpecials();
   const grid = document.querySelector('#product-grid');
   const shown = visibleProducts();
   grid.innerHTML = shown.map((product, index) => {
-    const qty = cart.get(product.id) || 0;
-    const quantityControl = qty
-      ? `<div class="product-quantity-control" aria-label="${text('quantityOf','Quantité de')} ${displayName(product)}"><button type="button" data-product-quantity="decrease" data-product="${product.id}" aria-label="${text('removeOne','Retirer une unité de')} ${displayName(product)}">−</button><span aria-live="polite">${qty}</span><button type="button" data-product-quantity="increase" data-product="${product.id}" aria-label="${text('addOne','Ajouter une unité de')} ${displayName(product)}">+</button></div>`
-      : `<button class="product-add" type="button" data-add-to-cart="${product.id}" aria-label="${text('addProduct','Ajouter')} ${displayName(product)} ${text('toOrder','à ma commande')}">${text('add','Ajouter')}</button>`;
+    if (product.collection === 'special') return specialCard(product);
+    const quantityControl = quantityControls(product);
     const categoryText = i18n.categories?.[product.categories[0]] || ({ mix: 'Mix', crunchy: 'Crunchy', fry: 'Sushi Fry', special: 'Offres spéciales' })[product.categories[0]] || product.categories[0];
     const name = displayName(product);
     const badges = [
@@ -186,7 +223,7 @@ function renderProducts() {
   pill.querySelector('.moment-filter-label').textContent = moments[activeMoment]?.label || '';
   const status = document.querySelector('#menu-status');
   status.textContent = shown.length
-    ? (en ? `${shown.length} box${shown.length === 1 ? '' : 'es'} shown · free mojito with every box.` : `${shown.length} box affichée${shown.length > 1 ? 's' : ''} · mojito offert avec chaque box.`)
+    ? (en ? `${shown.length} box${shown.length === 1 ? '' : 'es'} shown${searchQuery.trim() ? '' : ' · 3 special boxes above' }.` : `${shown.length} box affichée${shown.length > 1 ? 's' : ''}${searchQuery.trim() ? '' : ' · 3 box spéciales ci-dessus' }.`)
     : text('noResults','Aucune box ne correspond à votre recherche. Essayez un autre nom ou une autre catégorie.');
   status.classList.toggle('menu-status-empty', shown.length === 0);
   document.querySelector('#menu-empty').hidden = shown.length > 0;
@@ -265,8 +302,8 @@ function renderCart() {
   items.innerHTML = [...cart.entries()].map(([name, quantity]) => {
     const product = productByName(name);
     return `<article class="cart-line" data-cart-product="${name}">
-      <img class="cart-line-thumb" src="${imagePath(product)}" alt="" width="900" height="900" loading="lazy" decoding="async" />
-      <div><h3 class="cart-line-name">${displayName(product)}</h3><span class="cart-source-id">${product.sourceId}</span><p class="cart-line-detail">${productDetail(product)} · <strong>${mojitoText(product)}</strong></p><div class="cart-line-price">${money(product.price)} / ${text('unit', en ? 'unit' : 'unité')} · ${money(product.price * quantity)} ${text('total', en ? 'total' : 'au total')}</div></div>
+      <img class="cart-line-thumb" src="${imagePath(product)}" alt="" width="${product.imageWidth || 900}" height="${product.imageHeight || 900}" loading="lazy" decoding="async" />
+      <div><h3 class="cart-line-name">${displayName(product)}</h3><span class="cart-source-id">${product.sourceId}</span><p class="cart-line-detail">${productDetail(product)}${mojitoText(product) ? ` · <strong>${mojitoText(product)}</strong>` : ''}</p><div class="cart-line-price">${money(product.price)} / ${text('unit', en ? 'unit' : 'unité')} · ${money(product.price * quantity)} ${text('total', en ? 'total' : 'au total')}</div></div>
       <div class="cart-controls" aria-label="${text('quantityOf', en ? 'Quantity of' : 'Quantité de')} ${displayName(product)}"><button type="button" data-cart-action="decrease" data-cart-product="${name}" aria-label="${text('removeOne', en ? 'Remove one' : 'Retirer une unité de')} ${displayName(product)}">−</button><span aria-live="polite">${quantity}</span><button type="button" data-cart-action="increase" data-cart-product="${name}" aria-label="${text('addOne', en ? 'Add one' : 'Ajouter une unité de')} ${displayName(product)}">+</button><button type="button" data-cart-action="remove" data-cart-product="${name}" aria-label="${text('remove', en ? 'Remove' : 'Retirer')} ${displayName(product)}">${text('remove', en ? 'Remove' : 'Retirer')}</button></div>
     </article>`;
   }).join('');
@@ -322,12 +359,12 @@ function closeCart() {
 document.querySelectorAll('.category-chip,[data-group]').forEach((button) => {
   const category = button.dataset.category;
   const group = button.dataset.group;
-  button.hidden = category ? category !== 'all' && !products.some((p) => p.categories.includes(category))
-    : group !== 'all' && !products.some((p) => p.group === group);
+  button.hidden = category ? category !== 'all' && !regularProducts.some((p) => p.categories.includes(category))
+    : group !== 'all' && !regularProducts.some((p) => p.group === group);
 });
 
 document.querySelectorAll('[data-category-shortcut]').forEach((link) => {
-  const count = products.filter((product) => product.categories.includes(link.dataset.categoryShortcut)).length;
+  const count = regularProducts.filter((product) => product.categories.includes(link.dataset.categoryShortcut)).length;
   link.hidden = count === 0;
   const node = link.querySelector('.category-card-count');
   if (node) node.textContent = en ? `${count} offer${count === 1 ? '' : 's'}` : `${count} offre${count > 1 ? 's' : ''}`;
@@ -415,6 +452,8 @@ document.querySelectorAll('[data-category-shortcut]').forEach((link) => link.add
 
 document.querySelector('#product-search').addEventListener('input', (event) => {
   searchQuery = event.currentTarget.value;
+  setCategory('all', false);
+  setGroup('all');
   activeMoment = null;
   renderProductsSmooth();
   window.clearTimeout(searchEventTimer);
@@ -453,7 +492,7 @@ document.addEventListener('click', (event) => {
   if (addButton) {
     const name = addButton.dataset.addToCart;
     if (!productByName(name)) return; // Ignore stale buttons for hidden boxes.
-    flyToCart(addButton.closest('.product-card, .offer-card')?.querySelector('img'));
+    flyToCart(addButton.closest('.product-card, .offer-card, .special-card')?.querySelector('img'));
     changeQuantity(name, 1);
     return;
   }
@@ -461,7 +500,7 @@ document.addEventListener('click', (event) => {
   const productQuantity = event.target.closest('[data-product-quantity]');
   if (productQuantity) {
     const delta = productQuantity.dataset.productQuantity === 'increase' ? 1 : -1;
-    if (delta > 0) flyToCart(productQuantity.closest('.product-card')?.querySelector('img'));
+    if (delta > 0) flyToCart(productQuantity.closest('.product-card, .special-card')?.querySelector('img'));
     changeQuantity(productQuantity.dataset.product, delta);
     return;
   }

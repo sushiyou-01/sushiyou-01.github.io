@@ -431,3 +431,22 @@ html.anim .moment-card:hover .moment-photo{transform:translate3d(0,var(--py,0px)
 .u-draw.is-drawn .u-stroke path{stroke-dashoffset:0}
 
 @media(prefers-reduced-motion:reduce){.count-bump{animation:none}.wa-tip{transition:none}}
+
+/* Special collection: full, uncropped original photography, separate from regular Polaroids. */
+.special-section{background:var(--ink);color:var(--rice);padding:86px max(22px,8vw);scroll-margin-top:80px}
+.special-section[hidden]{display:none}
+.special-heading{margin-bottom:32px}.special-heading h2{font:600 clamp(36px,4.2vw,62px)/1.1 var(--display);margin:0 0 14px}.special-heading>p:last-child{color:#c9c3bb;font-size:14px;line-height:1.6}
+.special-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.special-card{background:var(--nori,#1b1b1b);color:var(--rice);min-width:0;display:flex;flex-direction:column;border:1px solid #333}
+.special-photo{aspect-ratio:1080/1315;background:#080808;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.special-photo img{display:block;width:100%;height:100%;object-fit:contain}
+.special-info{padding:24px;display:flex;flex:1;flex-direction:column}.special-info h3{font:600 25px/1.2 var(--display);margin:0 0 9px}.special-info>p{font-size:13px;line-height:1.5;color:#c9c3bb;margin:0 0 24px}
+.special-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:auto}.special-actions>strong{font:600 28px var(--display)}.special-actions small{font:600 12px var(--font)}
+.special-actions .product-add{width:auto;flex:0 0 auto;height:44px;min-width:88px;padding:0 18px;font:600 13px var(--font)}
+.special-actions .product-quantity-control{color:var(--rice)}.special-actions .product-quantity-control button{color:var(--rice);background:#292929;border-color:#666}
+.special-card button:focus-visible,.special-section a:focus-visible{outline:3px solid var(--rice);outline-offset:4px}
+.search-scope{font-size:11px;color:#77736f;line-height:1.6;margin:-8px 0 20px}
+.cart-line-thumb[src*="/special/"]{object-fit:contain;background:var(--ink)}
+@media(max-width:760px){.special-grid{grid-template-columns:1fr;gap:28px}.special-section{padding:64px 22px}.special-info{padding:22px}.special-photo{max-height:510px}.special-heading h2{font-size:38px}}
+.special-actions .product-quantity-control{background:#292929;border-color:#666}
+.special-actions .product-quantity-control span{color:var(--rice)}
